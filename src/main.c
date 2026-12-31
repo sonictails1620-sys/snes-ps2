@@ -16,7 +16,11 @@
 extern unsigned char freesio2_irx[]; extern unsigned int size_freesio2_irx;
 extern unsigned char freepad_irx[]; extern unsigned int size_freepad_irx;
 extern unsigned char usbd_irx[]; extern unsigned int size_usbd_irx;
-extern unsigned char usbhdfsd_irx[]; extern unsigned int size_usbhdfsd_irx;
+extern unsigned char bdm_irx[]; extern unsigned int size_bdm_irx;
+extern unsigned char bdmfs_fatfs_irx[]; extern unsigned int size_bdmfs_fatfs_irx;
+extern unsigned char usbmass_bd_irx[]; extern unsigned int size_usbmass_bd_irx;
+extern unsigned char mx4sio_bd_irx[]; extern unsigned int size_mx4sio_bd_irx;
+#include <libcdvd.h>
 
 static char padBuf[256] __attribute__((aligned(64)));
 static Snes *snes = NULL;
@@ -79,7 +83,11 @@ static void init_iop(void) {
  SifExecModuleBuffer(freesio2_irx, size_freesio2_irx, 0, NULL, NULL);
  SifExecModuleBuffer(freepad_irx, size_freepad_irx, 0, NULL, NULL);
  SifExecModuleBuffer(usbd_irx, size_usbd_irx, 0, NULL, NULL);
- SifExecModuleBuffer(usbhdfsd_irx, size_usbhdfsd_irx, 0, NULL, NULL);
+ SifExecModuleBuffer(bdm_irx, size_bdm_irx, 0, NULL, NULL);
+ SifExecModuleBuffer(bdmfs_fatfs_irx, size_bdmfs_fatfs_irx, 0, NULL, NULL);
+ SifExecModuleBuffer(usbmass_bd_irx, size_usbmass_bd_irx, 0, NULL, NULL);
+ SifExecModuleBuffer(mx4sio_bd_irx, size_mx4sio_bd_irx, 0, NULL, NULL);
+ sceCdInit(SCECdINoD);
 }
 
 static void scan_dir(const char *base) {
@@ -100,9 +108,7 @@ static void scan_dir(const char *base) {
 
 static void scan_all_roms(void) {
  rom_count = 0; sel_idx = 0;
- scan_dir("mass:/SNES");
- if (rom_count == 0) scan_dir("mass:");
- scan_dir("mc0:/SNES");
+ scan_dir("mass0:/SNES"); scan_dir("mass0:"); scan_dir("mass1:/SNES"); scan_dir("mass1:"); scan_dir("cdfs:/SNES"); scan_dir("cdfs:"); scan_dir("mc0:/SNES");
 }
 
 static bool start_rom(const char *path) {
@@ -138,10 +144,10 @@ int main(int argc, char *argv[]) {
  dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC, D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
  dmaKit_chan_init(DMA_CHANNEL_GIF);
  GSGLOBAL *gs = gsKit_init_global();
- gs->Mode = GS_MODE_NTSC; gs->Interlace = GS_INTERLACED; gs->Field = GS_FIELD;
- gs->Width = 640; gs->Height = 448; gs->PSM = GS_PSM_CT16; gs->PSMZ = GS_PSMZ_16S;
- gs->ZBuffering = GS_SETTING_OFF; gs->DoubleBuffering = GS_SETTING_ON;
- gsKit_init_screen(gs); gsKit_mode_switch(gs, GS_ONESHOT);
+ gs->Mode = GS_MODE_NTSC; gs->Interlace = GS_NONINTERLACED; gs->Field = GS_FRAME;
+ gs->Width = 256; gs->Height = 224; gs->PSM = GS_PSM_CT16; gs->PSMZ = GS_PSMZ_16S;
+ gs->ZBuffering = GS_SETTING_OFF; gs->DoubleBuffering = GS_SETTING_OFF;
+ gsKit_init_screen(gs); gsKit_mode_switch(gs, GS_PERSISTENT);
  GSTEXTURE tex; memset(&tex, 0, sizeof(GSTEXTURE));
  tex.Width = 256; tex.Height = 224; tex.PSM = GS_PSM_CT16; tex.Filter = GS_FILTER_NEAREST;
  tex.Mem = memalign(128, 256 * 224 * 2);
@@ -204,9 +210,8 @@ int main(int argc, char *argv[]) {
   }
 
   memcpy(tex.Mem, screen16, 256 * 224 * 2);
-  gsKit_texture_upload(gs, &tex); gsKit_clear(gs, blk);
-  gsKit_prim_sprite_texture(gs, &tex, 0, 0, 0, 0, 640, 448, 256, 224, 1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0));
-  gsKit_queue_exec(gs); gsKit_sync_flip(gs);
+  gsKit_texture_upload(gs, &tex); gsKit_prim_sprite_texture(gs, &tex, 0, 0, 0, 0, 256, 224, 256, 224, 1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0));
+  gsKit_queue_exec(gs); gsKit_vsync_wait(); gsKit_queue_reset(gs->Os_Queue);
  }
  return 0;
 }
