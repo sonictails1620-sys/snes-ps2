@@ -1,0 +1,16 @@
+name: Build SNES PS2 ELF
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ELF
+        run: docker run --rm -v "${{ github.workspace }}:/src" -w /src ps2dev/ps2dev:latest sh -c "apk add --no-cache make && make"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SNES_PS2_ELF
+          path: SNES_PS2.ELF
